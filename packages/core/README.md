@@ -1,6 +1,7 @@
 # @waitkit/core
 
-Development-only network simulation for `fetch`. Matching requests are delayed, answered with a
+Development-only network simulation for `fetch` and, with `{ xhr: true }`, `XMLHttpRequest`
+(axios). Matching requests are delayed, answered with a
 simulated error response, failed as if the network dropped, or left hanging until they time out,
 so loading, error, offline, timeout, and retry states can be tested on purpose.
 
@@ -46,6 +47,30 @@ if (import.meta.env.DEV) {
   setupWaitKit(config);
 }
 ```
+
+## axios and other XHR clients
+
+`setupWaitKit` patches `fetch` only by default. axios and other XHR-based clients use
+`XMLHttpRequest` in the browser, so turn that on too:
+
+```ts
+setupWaitKit(config, { enabled: import.meta.env.DEV, xhr: true });
+```
+
+Matched XHR requests get the same rules, outcomes, and events (`event.transport` is `'xhr'`), and
+behave like a real XHR that ended the same way:
+
+| Effect         | What the XHR does                                                    | axios sees                  |
+| -------------- | -------------------------------------------------------------------- | --------------------------- |
+| `delay`        | Stays `OPENED`, then sends for real                                  | a slower response           |
+| `error`        | `readyState` 2 → 3 → 4, then `load`; `status`, headers, and body set | `ERR_BAD_RESPONSE` and data |
+| `networkError` | `readyState` 4 with `status` 0, then `error`                         | `ERR_NETWORK`               |
+| `timeout`      | Waits `ms`, then `readyState` 4 and `timeout`                        | `ECONNABORTED`              |
+
+The request's own `timeout` property and `abort()` keep working during a simulated wait, so
+`axios.get(url, { timeout: 3000 })` and `AbortController` behave as they do against a slow
+server. Synchronous XHR (`open(method, url, false)`) is never simulated, and the option does
+nothing where there is no `XMLHttpRequest`. `dispose()` restores the original class.
 
 ## Rules
 
@@ -113,15 +138,15 @@ there is no `location` (Node, tests) or while Waitkit is disabled.
 
 ## Controller
 
-| Member                   | Description                                                                   |
-| ------------------------ | ----------------------------------------------------------------------------- |
-| `getState()`             | `{ enabled, scenario, disposed }`. Returns the same object until it changes.  |
-| `enable()` / `disable()` | Pause or resume simulation. While disabled every request goes to the network. |
-| `setScenario(name)`      | Activate a scenario. Throws for an unknown name.                              |
-| `resetScenario()`        | Go back to the base `rules`.                                                  |
-| `scenarios`              | Scenario names in declaration order.                                          |
-| `on(type, listener)`     | Subscribe to an event. Returns an unsubscribe function.                       |
-| `dispose()`              | Restore the original `fetch`. A disposed controller cannot be re-enabled.     |
+| Member                   | Description                                                                                      |
+| ------------------------ | ------------------------------------------------------------------------------------------------ |
+| `getState()`             | `{ enabled, scenario, disposed }`. Returns the same object until it changes.                     |
+| `enable()` / `disable()` | Pause or resume simulation. While disabled every request goes to the network.                    |
+| `setScenario(name)`      | Activate a scenario. Throws for an unknown name.                                                 |
+| `resetScenario()`        | Go back to the base `rules`.                                                                     |
+| `scenarios`              | Scenario names in declaration order.                                                             |
+| `on(type, listener)`     | Subscribe to an event. Returns an unsubscribe function.                                          |
+| `dispose()`              | Restore the original `fetch` (and `XMLHttpRequest`). A disposed controller cannot be re-enabled. |
 
 Only one controller is active at a time. Calling `setupWaitKit` again, for example after a hot
 module reload, disposes the previous controller first.
@@ -130,7 +155,7 @@ module reload, disposes the previous controller first.
 
 | Event        | When                                                                                                   |
 | ------------ | ------------------------------------------------------------------------------------------------------ |
-| `request`    | Every request while enabled, matched or not                                                            |
+| `request`    | Every request while enabled, matched or not; `transport` is `'fetch'` or `'xhr'`                       |
 | `match`      | A rule matched; `event.outcome` says what will happen                                                  |
 | `delayStart` | Before a delay                                                                                         |
 | `delayEnd`   | After a delay                                                                                          |
@@ -148,6 +173,7 @@ setupWaitKit(config, {
   random: Math.random, // replace for deterministic tests
   debug: false, // log simulated requests with console.info
   scenarioParam: undefined, // e.g. 'waitkit' to read ?waitkit=<scenario> at startup
+  xhr: false, // also patch XMLHttpRequest (axios)
 });
 ```
 
