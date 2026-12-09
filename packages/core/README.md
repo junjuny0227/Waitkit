@@ -1,8 +1,8 @@
 # @waitkit/core
 
 Development-only network simulation for `fetch`. Matching requests are delayed, answered with a
-simulated error response, or left hanging until they time out, so loading, error, timeout, and
-retry states can be tested on purpose.
+simulated error response, failed as if the network dropped, or left hanging until they time out,
+so loading, error, offline, timeout, and retry states can be tested on purpose.
 
 ```sh
 npm install -D @waitkit/core
@@ -20,6 +20,7 @@ export default defineConfig({
     'server-error': [{ url: '/api/*', error: { status: 500, body: { message: 'Boom' } } }],
     flaky: [{ url: '/api/orders', method: 'POST', error: { rate: 0.3, status: 503 } }],
     timeout: [{ url: '/api/*', timeout: { ms: 5000 } }],
+    offline: [{ url: '/api/*', networkError: {} }],
   },
 });
 ```
@@ -54,6 +55,7 @@ interface WaitKitRule {
   method?: HttpMethod | HttpMethod[];
   delay?: number | [min: number, max: number];
   timeout?: { rate?: number; ms?: number };
+  networkError?: { rate?: number };
   error?: {
     rate?: number;
     status?: number;
@@ -71,14 +73,18 @@ interface WaitKitRule {
   scheme (`'https://api.example.com/*'`) also matches the origin.
 - **`url` as a RegExp** is tested against the absolute URL. **As a function** it receives the
   parsed `URL`.
-- **Effects run in order: `delay`, then `timeout`, then `error`.** A request can be delayed and
-  then fail.
+- **Effects run in order: `delay`, then `timeout`, then `networkError`, then `error`.** A request
+  can be delayed and then fail.
 - **`rate` defaults to 1.** `error: { status: 503 }` always fails; `error: { rate: 0.1 }` fails
   one request in ten. `timeout.ms` defaults to 30 000 and `error.status` to 500.
 - **Error bodies**: plain objects and arrays are sent as JSON with
   `content-type: application/json` unless you set one. Strings, `Blob`, `ArrayBuffer`, typed
   arrays, `FormData`, and `URLSearchParams` are sent as-is.
 - **Timeouts** wait `ms` and then reject with `WaitKitTimeoutError`.
+- **Network errors** reject at once, with no response, the way a dropped connection or an offline
+  device does. The error is a `WaitKitNetworkError`: a `TypeError` named `TypeError` with the
+  message `Failed to fetch`, so code that detects network failures by type, name, or message
+  handles it like a real one. Check `instanceof WaitKitNetworkError` to tell them apart.
 - **Aborting** a request (`AbortController`) while it is delayed or hanging rejects it at once
   with the signal's reason, like a real `fetch`.
 
@@ -90,7 +96,7 @@ scenario's rules; the two are never merged.
 ```ts
 waitkit.setScenario('server-error');
 waitkit.resetScenario(); // back to `rules`
-waitkit.scenarios; // ['server-error', 'flaky', 'timeout']
+waitkit.scenarios; // ['server-error', 'flaky', 'timeout', 'offline']
 ```
 
 ## Controller
@@ -110,15 +116,15 @@ module reload, disposes the previous controller first.
 
 ### Events
 
-| Event        | When                                                                                   |
-| ------------ | -------------------------------------------------------------------------------------- |
-| `request`    | Every request while enabled, matched or not                                            |
-| `match`      | A rule matched; `event.outcome` says what will happen                                  |
-| `delayStart` | Before a delay                                                                         |
-| `delayEnd`   | After a delay                                                                          |
-| `error`      | Before a timeout starts waiting or a simulated error is returned                       |
-| `settle`     | A simulated request ended: `result` is `passthrough`, `error`, `timeout`, or `aborted` |
-| `change`     | `enabled`, `scenario`, or `disposed` changed (`previous`/`current`)                    |
+| Event        | When                                                                                                   |
+| ------------ | ------------------------------------------------------------------------------------------------------ |
+| `request`    | Every request while enabled, matched or not                                                            |
+| `match`      | A rule matched; `event.outcome` says what will happen                                                  |
+| `delayStart` | Before a delay                                                                                         |
+| `delayEnd`   | After a delay                                                                                          |
+| `error`      | Before a timeout starts waiting, a network error is thrown, or a simulated error is returned           |
+| `settle`     | A simulated request ended: `result` is `passthrough`, `error`, `timeout`, `networkError`, or `aborted` |
+| `change`     | `enabled`, `scenario`, or `disposed` changed (`previous`/`current`)                                    |
 
 Events for one simulated request (`match`, `delayStart`, `delayEnd`, `error`, `settle`) carry the same `id`.
 
@@ -153,7 +159,7 @@ The decision and its execution are exported separately, so a new transport behav
 ```ts
 import { applyOutcome, resolveOutcome } from '@waitkit/core';
 
-const outcome = resolveOutcome(rule); // { kind: 'passthrough' | 'error' | 'timeout', delayMs, ... }
+const outcome = resolveOutcome(rule); // { kind: 'passthrough' | 'error' | 'timeout' | 'networkError', delayMs, ... }
 const result = await applyOutcome(outcome, {
   request: { method, url },
   signal,
