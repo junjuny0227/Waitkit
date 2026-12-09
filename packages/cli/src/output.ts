@@ -44,6 +44,10 @@ function describeEffects(effects: WaitKitEffects): string {
     );
   }
 
+  if (effects.networkError !== undefined) {
+    parts.push(`network error${describeRate(effects.networkError.rate)}`);
+  }
+
   if (effects.error !== undefined) {
     parts.push(
       `error ${effects.error.status ?? DEFAULT_ERROR_STATUS}${describeRate(effects.error.rate)}`,
