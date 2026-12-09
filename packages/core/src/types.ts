@@ -172,7 +172,7 @@ export interface WaitKitController {
   disable: () => void;
   setScenario: (name: string) => void;
   resetScenario: () => void;
-  /** Restores the original fetch. A disposed controller cannot be re-enabled. */
+  /** Restores the original fetch (and XMLHttpRequest). A disposed controller cannot be re-enabled. */
   dispose: () => void;
   on: <K extends WaitKitEventType>(type: K, listener: WaitKitEventListener<K>) => () => void;
 }
