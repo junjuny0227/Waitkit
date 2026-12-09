@@ -67,7 +67,7 @@ Set `TURBO_UI=stream` when capturing Turbo output: `turbo.json` uses the TUI, wh
 These are promises to users; changing one is a breaking change. Every behavior change in core
 comes with a test in `packages/core/tests`, using `random` and fake timers.
 
-- Effects apply in the order delay → timeout → error → passthrough; the first matching rule
+- Effects apply in the order delay → timeout → networkError → error → passthrough; the first matching rule
   wins; an active scenario replaces `rules` instead of merging. Defaults: `rate` 1, `timeout.ms`
   30000, `error.status` 500.
 - String `url` is a path pattern over the whole pathname (`:param` = one segment, `*` = the
