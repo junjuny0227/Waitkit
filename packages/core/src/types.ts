@@ -82,6 +82,13 @@ export interface WaitKitOptions {
    * Off by default.
    */
   scenarioParam?: string;
+  /**
+   * Also patch `XMLHttpRequest`, which axios and other XHR-based clients use in the browser.
+   * Matched requests get the same delays and outcomes as `fetch`, with the events and
+   * `readyState` changes of a real XHR. Synchronous XHR is never simulated. Ignored where
+   * there is no `XMLHttpRequest`. Off by default.
+   */
+  xhr?: boolean;
 }
 
 export type WaitKitOutcome =
@@ -97,9 +104,12 @@ export interface WaitKitState {
 }
 
 export interface WaitKitRequestEvent {
+  /** Which API sent the request. */
+  transport: 'fetch' | 'xhr';
   /** Absolute URL of the request. */
   url: string;
   method: string;
+  /** The `fetch` arguments, or for XHR the URL passed to `open()` and `{ method }`. */
   input: RequestInfo | URL;
   init: RequestInit | undefined;
 }
@@ -162,7 +172,7 @@ export interface WaitKitController {
   disable: () => void;
   setScenario: (name: string) => void;
   resetScenario: () => void;
-  /** Restores the original fetch. A disposed controller cannot be re-enabled. */
+  /** Restores the original fetch (and XMLHttpRequest). A disposed controller cannot be re-enabled. */
   dispose: () => void;
   on: <K extends WaitKitEventType>(type: K, listener: WaitKitEventListener<K>) => () => void;
 }

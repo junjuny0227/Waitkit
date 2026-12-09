@@ -320,6 +320,9 @@ importers:
       '@arethetypeswrong/core':
         specifier: ^0.18.5
         version: 0.18.5
+      jsdom:
+        specifier: ^31.0.1
+        version: 31.0.1
       publint:
         specifier: ^0.3.25
         version: 0.3.25

@@ -46,8 +46,10 @@ Set `TURBO_UI=stream` when capturing Turbo output: `turbo.json` uses the TUI, wh
   It must run in browsers, Node 22+, and test environments.
 - **Determinism**: anything random goes through the injectable `random` option; tests pass a
   fixed function instead of spying on `Math.random`.
-- **Global state**: `setupWaitKit` patches `globalThis.fetch`; every change to that path needs a
-  test that `dispose()` restores the original fetch.
+- **Global state**: `setupWaitKit` patches `globalThis.fetch`, and with `{ xhr: true }`
+  `globalThis.XMLHttpRequest` (`packages/core/src/xhr.ts`); every change to either path needs a
+  test that `dispose()` restores the original. XHR tests run in jsdom against a local
+  `node:http` server (`packages/core/tests/xhr.test.ts`).
 - **Dependency direction**: `core` has no runtime dependencies; `react`, `msw`, and `cli` depend
   on it with `workspace:^`. If an adapter needs a default, check, or decision that core lacks,
   add a core export first.

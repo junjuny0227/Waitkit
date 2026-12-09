@@ -11,11 +11,13 @@ import type {
   WaitKitEventType,
   WaitKitMatchEvent,
   WaitKitOptions,
+  WaitKitOutcome,
   WaitKitRequestEvent,
   WaitKitRule,
   WaitKitSettleResult,
   WaitKitState,
 } from './types';
+import { createXhrClass } from './xhr';
 
 /** Shared across bundles so a second copy of the package still sees the active controller. */
 const ACTIVE_CONTROLLER = Symbol.for('waitkit.activeController');
@@ -25,7 +27,7 @@ type GlobalWithController = typeof globalThis & {
 };
 
 /**
- * Patches `globalThis.fetch` so matching requests are delayed, fail, lose the network, or time
+ * Patches `globalThis.fetch` (and `XMLHttpRequest` with `{ xhr: true }`) so matching requests are delayed, fail, lose the network, or time
  * out.
  *
  * Only one controller is active at a time: calling this again (for example after a hot
@@ -108,24 +110,24 @@ export function setupWaitKit(
     }
   }
 
-  const patchedFetch: typeof fetch = async (input, init) => {
-    if (!state.enabled) {
-      return originalFetch.call(globalThis, input, init);
-    }
+  interface Interception {
+    outcome: WaitKitOutcome;
+    matchEvent: WaitKitMatchEvent;
+    settle: (result: WaitKitSettleResult) => void;
+  }
 
-    const request = normalizeRequest(input, init);
-    const requestEvent: WaitKitRequestEvent = {
-      url: request.url.href,
-      method: request.method,
-      input,
-      init,
-    };
+  /**
+   * The shared front half of every transport: emits `request`, picks the rule, resolves the
+   * outcome, and emits `match`. Returns `undefined` when no rule matches.
+   */
+  function intercept(requestEvent: WaitKitRequestEvent): Interception | undefined {
     emit('request', requestEvent);
 
-    const rule = selectRule(activeRules(), request);
-    if (rule === undefined) {
-      return originalFetch.call(globalThis, input, init);
-    }
+    const rule = selectRule(activeRules(), {
+      url: new URL(requestEvent.url),
+      method: requestEvent.method,
+    });
+    if (rule === undefined) return undefined;
 
     const outcome = resolveOutcome(rule, { random });
     nextRequestId += 1;
@@ -137,7 +139,7 @@ export function setupWaitKit(
       outcome,
     };
     emit('match', matchEvent);
-    debug(`${request.method} ${request.url.href} → ${outcome.kind} (+${outcome.delayMs}ms)`);
+    debug(`${requestEvent.method} ${requestEvent.url} → ${outcome.kind} (+${outcome.delayMs}ms)`);
 
     let settled = false;
     const settle = (result: WaitKitSettleResult): void => {
@@ -145,6 +147,36 @@ export function setupWaitKit(
       settled = true;
       emit('settle', { ...matchEvent, result });
     };
+
+    return { outcome, matchEvent, settle };
+  }
+
+  function hooks(matchEvent: WaitKitMatchEvent) {
+    return {
+      onDelayStart: () => emit('delayStart', matchEvent),
+      onDelayEnd: () => emit('delayEnd', matchEvent),
+      onError: (error: Error) => emit('error', { ...matchEvent, error }),
+    };
+  }
+
+  const patchedFetch: typeof fetch = async (input, init) => {
+    if (!state.enabled) {
+      return originalFetch.call(globalThis, input, init);
+    }
+
+    const request = normalizeRequest(input, init);
+    const interception = intercept({
+      transport: 'fetch',
+      url: request.url.href,
+      method: request.method,
+      input,
+      init,
+    });
+    if (interception === undefined) {
+      return originalFetch.call(globalThis, input, init);
+    }
+
+    const { outcome, matchEvent, settle } = interception;
 
     try {
       const response = await applyOutcome(outcome, {
@@ -154,9 +186,7 @@ export function setupWaitKit(
           settle('passthrough');
           return originalFetch.call(globalThis, input, init);
         },
-        onDelayStart: () => emit('delayStart', matchEvent),
-        onDelayEnd: () => emit('delayEnd', matchEvent),
-        onError: (error) => emit('error', { ...matchEvent, error }),
+        ...hooks(matchEvent),
       });
       settle('error');
       return response;
@@ -174,6 +204,32 @@ export function setupWaitKit(
   };
 
   globalThis.fetch = patchedFetch;
+
+  const originalXhr = options.xhr === true ? readXhr() : undefined;
+  const patchedXhr =
+    originalXhr === undefined
+      ? undefined
+      : createXhrClass(originalXhr, ({ method, url }) => {
+          if (!state.enabled) return undefined;
+
+          const absolute = normalizeRequest(url, { method }).url.href;
+          const interception = intercept({
+            transport: 'xhr',
+            url: absolute,
+            method,
+            input: url,
+            init: { method },
+          });
+          if (interception === undefined) return undefined;
+
+          return {
+            outcome: interception.outcome,
+            url: absolute,
+            settle: interception.settle,
+            ...hooks(interception.matchEvent),
+          };
+        });
+  if (patchedXhr !== undefined) globalThis.XMLHttpRequest = patchedXhr;
 
   const controller: WaitKitController = {
     scenarios,
@@ -205,6 +261,9 @@ export function setupWaitKit(
       // If something patched fetch after us, leave it in place; our patch becomes a passthrough.
       if (globalThis.fetch === patchedFetch) {
         globalThis.fetch = originalFetch;
+      }
+      if (patchedXhr !== undefined && originalXhr !== undefined && readXhr() === patchedXhr) {
+        globalThis.XMLHttpRequest = originalXhr;
       }
       if (host[ACTIVE_CONTROLLER] === controller) {
         delete host[ACTIVE_CONTROLLER];
@@ -254,4 +313,9 @@ function readLocationSearch(): string | undefined {
   if (typeof location !== 'object' || location === null) return undefined;
   const search: unknown = Reflect.get(location, 'search');
   return typeof search === 'string' ? search : undefined;
+}
+
+/** `XMLHttpRequest` is missing in Node and other non-browser runtimes. */
+function readXhr(): typeof XMLHttpRequest | undefined {
+  return typeof globalThis.XMLHttpRequest === 'function' ? globalThis.XMLHttpRequest : undefined;
 }
