@@ -1,5 +1,13 @@
 # @waitkit/angular
 
+## 1.3.0
+
+### Patch Changes
+
+- Updated dependencies [01419d5]
+  - @waitkit/core@1.3.0
+  - @waitkit/devtools@1.3.0
+
 ## 1.2.0
 
 ### Patch Changes
