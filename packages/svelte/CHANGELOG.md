@@ -1,5 +1,13 @@
 # @waitkit/svelte
 
+## 1.2.0
+
+### Patch Changes
+
+- Updated dependencies [1f5c876]
+  - @waitkit/core@1.2.0
+  - @waitkit/devtools@1.2.0
+
 ## 1.1.1
 
 ### Patch Changes
