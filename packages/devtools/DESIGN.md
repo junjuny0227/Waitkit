@@ -104,7 +104,7 @@ Dark is the default theme. The `light` option uses the light palette; `system` f
 | faint           | `#766C5F` | `#8F8577` | non-text only: off-state dot, striped track |
 | primary / delay | `#E8A33D` | `#965A06` | brand, active scenario, waiting delay       |
 | on-primary      | `#15120F` | `#FFFFFF` | text on the active chip and count badge     |
-| error           | `#EC6B5E` | `#B8382B` | simulated error responses                   |
+| error           | `#EC6B5E` | `#B8382B` | simulated error responses, network errors   |
 | timeout         | `#B79AF2` | `#6D45C7` | hanging requests and timeouts               |
 | passthrough     | `#86C285` | `#3A7A39` | switch on, request handed to the network    |
 | ring            | `#F5C873` | `#965A06` | focus ring                                  |
