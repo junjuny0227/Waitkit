@@ -99,6 +99,18 @@ waitkit.resetScenario(); // back to `rules`
 waitkit.scenarios; // ['server-error', 'flaky', 'timeout', 'offline']
 ```
 
+To pick a scenario from the page URL, pass `scenarioParam`. A link such as
+`http://localhost:5173/checkout?waitkit=server-error` then opens the page with that scenario
+active, which makes a failing state easy to share with QA or a designer:
+
+```ts
+setupWaitKit(config, { enabled: import.meta.env.DEV, scenarioParam: 'waitkit' });
+```
+
+The parameter is read once, when `setupWaitKit` runs. `?waitkit=` (empty) starts with no
+scenario, an unknown name logs a warning and keeps `config.scenario`, and it does nothing where
+there is no `location` (Node, tests) or while Waitkit is disabled.
+
 ## Controller
 
 | Member                   | Description                                                                   |
@@ -135,6 +147,7 @@ setupWaitKit(config, {
   enabled: true, // start enabled (default)
   random: Math.random, // replace for deterministic tests
   debug: false, // log simulated requests with console.info
+  scenarioParam: undefined, // e.g. 'waitkit' to read ?waitkit=<scenario> at startup
 });
 ```
 
