@@ -14,6 +14,7 @@ setupWaitKit(
       'server-error': [{ url: '/api/*', error: { status: 500 } }],
       flaky: [{ url: '/api/*', error: { rate: 0.3, status: 503 } }],
       timeout: [{ url: '/api/*', timeout: { ms: 5000 } }],
+      offline: [{ url: '/api/*', networkError: {} }],
     },
     scenario: 'slow-network',
   }),
