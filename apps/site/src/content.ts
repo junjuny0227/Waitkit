@@ -10,9 +10,11 @@ export const waitkit = setupWaitKit(
       'server-error': [{ url: '/api/*', error: { status: 500 } }],
       flaky: [{ url: '/api/*', error: { rate: 0.3, status: 503 } }],
       timeout: [{ url: '/api/*', timeout: { ms: 5000 } }],
+      offline: [{ url: '/api/*', networkError: {} }],
     },
   }),
-  { enabled: import.meta.env.DEV },
+  // ?waitkit=offline opens the app in that scenario
+  { enabled: import.meta.env.DEV, scenarioParam: 'waitkit' },
 );`;
 
 export const frameworkSnippets: Record<string, string> = {
