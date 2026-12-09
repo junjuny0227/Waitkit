@@ -13,8 +13,8 @@ export const waitkit = setupWaitKit(
       offline: [{ url: '/api/*', networkError: {} }],
     },
   }),
-  // ?waitkit=offline opens the app in that scenario
-  { enabled: import.meta.env.DEV, scenarioParam: 'waitkit' },
+  // xhr: also simulate axios; ?waitkit=offline opens the app in that scenario
+  { enabled: import.meta.env.DEV, xhr: true, scenarioParam: 'waitkit' },
 );`;
 
 export const frameworkSnippets: Record<string, string> = {
