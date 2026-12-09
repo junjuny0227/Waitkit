@@ -2,10 +2,11 @@ import type { WaitKitConfig, WaitKitValidationIssue } from './types';
 
 const HTTP_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD']);
 const CONFIG_KEYS = new Set(['rules', 'scenarios', 'scenario']);
-const EFFECT_KEYS = new Set(['delay', 'timeout', 'error']);
+const EFFECT_KEYS = new Set(['delay', 'timeout', 'networkError', 'error']);
 const RULE_KEYS = new Set([...EFFECT_KEYS, 'url', 'method']);
 const ERROR_KEYS = new Set(['rate', 'status', 'statusText', 'headers', 'body']);
 const TIMEOUT_KEYS = new Set(['rate', 'ms']);
+const NETWORK_ERROR_KEYS = new Set(['rate']);
 
 /** Keys removed in 1.0, mapped to what replaces them. */
 const REMOVED_KEYS: Record<string, string> = {
@@ -124,6 +125,16 @@ function checkEffects(
       checkDuration(timeout.ms, at('timeout.ms'), issues);
     } else {
       issues.push({ path: at('timeout'), message: 'must be an object, e.g. `{ ms: 3000 }`' });
+    }
+  }
+
+  const networkError = effects.networkError;
+  if (networkError !== undefined) {
+    if (isRecord(networkError)) {
+      checkKeys(networkError, NETWORK_ERROR_KEYS, at('networkError'), issues);
+      checkRate(networkError.rate, at('networkError.rate'), issues);
+    } else {
+      issues.push({ path: at('networkError'), message: 'must be an object, e.g. `{ rate: 0.2 }`' });
     }
   }
 

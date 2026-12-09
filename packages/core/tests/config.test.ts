@@ -18,6 +18,7 @@ describe('validateConfig', () => {
           },
         ],
         hang: [{ url: '*', timeout: { rate: 1, ms: 3000 } }],
+        offline: [{ url: '*', networkError: { rate: 0.5 } }],
       },
       scenario: 'slow',
     });
@@ -94,6 +95,20 @@ describe('validateConfig', () => {
       'scenarios.b[1].timeout',
       'scenarios.b[1].error',
       'scenario',
+    ]);
+  });
+  it('validates networkError', () => {
+    expect(
+      validateConfig({
+        rules: [
+          { url: '/a', networkError: true },
+          { url: '/b', networkError: { rate: 1.5, status: 500 } },
+        ],
+      }),
+    ).toEqual([
+      { path: 'rules[0].networkError', message: 'must be an object, e.g. `{ rate: 0.2 }`' },
+      { path: 'rules[1].networkError.status', message: 'is not a known option' },
+      { path: 'rules[1].networkError.rate', message: 'must be a number between 0 and 1' },
     ]);
   });
 });

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { WaitKitController, WaitKitEventMap } from '../src';
-import { setupWaitKit, WaitKitConfigError, WaitKitTimeoutError } from '../src';
+import { setupWaitKit, WaitKitConfigError, WaitKitNetworkError, WaitKitTimeoutError } from '../src';
 
 const realFetch = globalThis.fetch;
 let networkFetch: ReturnType<typeof vi.fn<typeof fetch>>;
@@ -94,6 +94,16 @@ describe('setupWaitKit', () => {
     promise.catch(() => {}); // asserted below, after the timers run
     await vi.advanceTimersByTimeAsync(3000);
     await expect(promise).rejects.toBeInstanceOf(WaitKitTimeoutError);
+    expect(networkFetch).not.toHaveBeenCalled();
+  });
+
+  it('rejects with WaitKitNetworkError without calling the network', async () => {
+    setup({ rules: [{ url: '/api/*', networkError: {} }] });
+
+    await expect(fetch('/api/users')).rejects.toThrow(
+      expect.objectContaining({ name: 'TypeError', message: 'Failed to fetch' }),
+    );
+    await expect(fetch('/api/users')).rejects.toBeInstanceOf(WaitKitNetworkError);
     expect(networkFetch).not.toHaveBeenCalled();
   });
 
@@ -237,6 +247,7 @@ describe('controller state and events', () => {
         { url: '/fail', error: { status: 500 } },
         { url: '/hang', timeout: { ms: 20 } },
         { url: '/slow', delay: 1000 },
+        { url: '/drop', networkError: {} },
       ],
     });
     const settles = record(c, 'settle');
@@ -247,18 +258,20 @@ describe('controller state and events', () => {
     const fail = fetch('/fail');
     const hang = fetch('/hang').catch(() => 'timed out');
     const slow = fetch('/slow', { signal: abort.signal }).catch(() => 'aborted');
+    const drop = fetch('/drop').catch(() => 'dropped');
     abort.abort();
     await vi.advanceTimersByTimeAsync(20);
-    await Promise.all([pass, fail, hang, slow]);
+    await Promise.all([pass, fail, hang, slow, drop]);
 
     expect(settles.map((event) => [new URL(event.url).pathname, event.result])).toEqual([
       ['/fail', 'error'],
+      ['/drop', 'networkError'],
       ['/slow', 'aborted'],
       ['/pass', 'passthrough'],
       ['/hang', 'timeout'],
     ]);
     const matchIds = new Set(matches.map((event) => event.id));
-    expect(matchIds.size).toBe(4);
+    expect(matchIds.size).toBe(5);
     expect(new Set(settles.map((event) => event.id))).toEqual(matchIds);
   });
 

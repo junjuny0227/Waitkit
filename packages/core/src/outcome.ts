@@ -1,4 +1,4 @@
-import { WaitKitTimeoutError } from './errors';
+import { WaitKitNetworkError, WaitKitTimeoutError } from './errors';
 import type { DelayValue, WaitKitEffects, WaitKitErrorEffect, WaitKitOutcome } from './types';
 
 export const DEFAULT_ERROR_STATUS = 500;
@@ -23,6 +23,10 @@ export function resolveOutcome(
     return { kind: 'timeout', delayMs, timeoutMs: effects.timeout.ms ?? DEFAULT_TIMEOUT_MS };
   }
 
+  if (effects.networkError !== undefined && triggers(effects.networkError.rate, random)) {
+    return { kind: 'networkError', delayMs };
+  }
+
   if (effects.error !== undefined && triggers(effects.error.rate, random)) {
     return { kind: 'error', delayMs, response: createSimulatedResponse(effects.error) };
   }
@@ -39,11 +43,14 @@ export interface ApplyOutcomeOptions<T> {
   signal?: AbortSignal | null | undefined;
   onDelayStart?: () => void;
   onDelayEnd?: () => void;
-  /** Called before a timeout starts waiting or an error response is returned. */
+  /** Called before a timeout starts waiting, a network error is thrown, or an error response is returned. */
   onError?: (error: Error) => void;
 }
 
-/** Executes an outcome: waits, then rejects, returns the simulated response, or passes through. */
+/**
+ * Executes an outcome: waits, then rejects (`WaitKitTimeoutError` after the timeout, or
+ * `WaitKitNetworkError` at once), returns the simulated response, or passes through.
+ */
 export async function applyOutcome<T>(
   outcome: WaitKitOutcome,
   options: ApplyOutcomeOptions<T>,
@@ -63,6 +70,12 @@ export async function applyOutcome<T>(
     );
     options.onError?.(error);
     await sleep(outcome.timeoutMs, signal);
+    throw error;
+  }
+
+  if (outcome.kind === 'networkError') {
+    const error = new WaitKitNetworkError();
+    options.onError?.(error);
     throw error;
   }
 

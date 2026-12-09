@@ -1,5 +1,5 @@
 import { validateConfig } from './config';
-import { WaitKitConfigError, WaitKitTimeoutError } from './errors';
+import { WaitKitConfigError, WaitKitNetworkError, WaitKitTimeoutError } from './errors';
 import { normalizeRequest, selectRule } from './matcher';
 import { applyOutcome, resolveOutcome } from './outcome';
 import type {
@@ -25,7 +25,8 @@ type GlobalWithController = typeof globalThis & {
 };
 
 /**
- * Patches `globalThis.fetch` so matching requests are delayed, fail, or time out.
+ * Patches `globalThis.fetch` so matching requests are delayed, fail, lose the network, or time
+ * out.
  *
  * Only one controller is active at a time: calling this again (for example after a hot
  * module reload) disposes the previous controller first.
@@ -161,7 +162,13 @@ export function setupWaitKit(
       return response;
     } catch (error) {
       // A rejection from the real fetch arrives after `settle('passthrough')` and is ignored here.
-      settle(error instanceof WaitKitTimeoutError ? 'timeout' : 'aborted');
+      settle(
+        error instanceof WaitKitTimeoutError
+          ? 'timeout'
+          : error instanceof WaitKitNetworkError
+            ? 'networkError'
+            : 'aborted',
+      );
       throw error;
     }
   };
