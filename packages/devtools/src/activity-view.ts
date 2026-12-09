@@ -15,6 +15,7 @@ interface Badge {
 function finishedBadge({ outcome, result }: ActivityEntry): Badge {
   if (result === 'aborted') return { tone: 'muted', text: 'aborted' };
   if (outcome.kind === 'error') return { tone: 'error', text: String(outcome.response.status) };
+  if (outcome.kind === 'networkError') return { tone: 'error', text: 'network error' };
   if (outcome.kind === 'timeout')
     return { tone: 'timeout', text: `timeout ${formatMs(outcome.timeoutMs)}` };
   if (outcome.delayMs > 0) return { tone: 'delay', text: `+${formatMs(outcome.delayMs)}` };

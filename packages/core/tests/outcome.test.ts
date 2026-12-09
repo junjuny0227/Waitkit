@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { applyOutcome, resolveOutcome, sleep, WaitKitTimeoutError } from '../src';
+import {
+  applyOutcome,
+  resolveOutcome,
+  sleep,
+  WaitKitNetworkError,
+  WaitKitTimeoutError,
+} from '../src';
 
 const always = (value: number) => () => value;
 
@@ -49,6 +55,22 @@ describe('resolveOutcome', () => {
   it('checks timeout before error', () => {
     const outcome = resolveOutcome({ timeout: { ms: 10 }, error: {} });
     expect(outcome).toEqual({ kind: 'timeout', delayMs: 0, timeoutMs: 10 });
+  });
+
+  it('checks networkError after timeout and before error', () => {
+    expect(resolveOutcome({ timeout: { ms: 10 }, networkError: {}, error: {} }).kind).toBe(
+      'timeout',
+    );
+    expect(resolveOutcome({ delay: 50, networkError: {}, error: {} })).toEqual({
+      kind: 'networkError',
+      delayMs: 50,
+    });
+  });
+
+  it('applies the networkError rate against the random source', () => {
+    const effects = { networkError: { rate: 0.2 } };
+    expect(resolveOutcome(effects, { random: always(0.19) }).kind).toBe('networkError');
+    expect(resolveOutcome(effects, { random: always(0.2) }).kind).toBe('passthrough');
   });
 
   it('defaults the timeout to 30 seconds', () => {
@@ -112,6 +134,29 @@ describe('applyOutcome', () => {
 
     await expect(promise).resolves.toBe('real');
     expect(onDelayEnd).toHaveBeenCalledOnce();
+  });
+
+  it('rejects with a WaitKitNetworkError that looks like a browser fetch failure', async () => {
+    vi.useFakeTimers();
+    const onError = vi.fn();
+    const passthrough = vi.fn();
+
+    const promise = applyOutcome(
+      { kind: 'networkError', delayMs: 100 },
+      { request, passthrough, onError },
+    );
+    promise.catch(() => {}); // asserted below, after the timers run
+    await vi.advanceTimersByTimeAsync(100);
+
+    const error = await promise.then(
+      () => undefined,
+      (reason: unknown) => reason,
+    );
+    expect(error).toBeInstanceOf(WaitKitNetworkError);
+    expect(error).toBeInstanceOf(TypeError);
+    expect(error).toMatchObject({ name: 'TypeError', message: 'Failed to fetch' });
+    expect(onError).toHaveBeenCalledWith(error);
+    expect(passthrough).not.toHaveBeenCalled();
   });
 
   it('returns the simulated response and reports an error', async () => {

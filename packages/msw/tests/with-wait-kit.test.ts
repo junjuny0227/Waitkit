@@ -67,6 +67,14 @@ describe('withWaitKit (실제 MSW 서버)', () => {
     expect(resolver).not.toHaveBeenCalled();
   });
 
+  it('networkError 효과는 resolver를 호출하지 않고 fetch를 TypeError로 실패시킨다', async () => {
+    const resolver = vi.fn(ok);
+    server.use(http.get('http://api.test/users', withWaitKit({ networkError: {} }, resolver)));
+
+    await expect(fetch('http://api.test/users')).rejects.toBeInstanceOf(TypeError);
+    expect(resolver).not.toHaveBeenCalled();
+  });
+
   it('error rate는 주입한 random으로 결정된다', async () => {
     server.use(
       http.get(

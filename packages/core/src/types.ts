@@ -34,10 +34,21 @@ export interface WaitKitTimeoutEffect {
   ms?: number;
 }
 
-/** What happens to a matched request. Applied in order: delay, timeout, error. */
+/**
+ * Fails the request before any response arrives, the way a dropped connection or an offline
+ * device does: `fetch` rejects with a `TypeError` (a `WaitKitNetworkError`) and no `Response`
+ * is returned.
+ */
+export interface WaitKitNetworkErrorEffect {
+  /** Probability between 0 and 1. Defaults to 1. */
+  rate?: number;
+}
+
+/** What happens to a matched request. Applied in order: delay, timeout, networkError, error. */
 export interface WaitKitEffects {
   delay?: DelayValue;
   timeout?: WaitKitTimeoutEffect;
+  networkError?: WaitKitNetworkErrorEffect;
   error?: WaitKitErrorEffect;
 }
 
@@ -63,12 +74,21 @@ export interface WaitKitOptions {
   random?: () => number;
   /** Logs every simulated request with `console.info`. */
   debug?: boolean;
+  /**
+   * Query parameter that picks the scenario at startup. With `'waitkit'`, opening
+   * `/?waitkit=slow-network` starts the `slow-network` scenario, and `/?waitkit=` starts with
+   * no scenario. Read once from `location.search` when `setupWaitKit` runs; ignored where
+   * there is no `location`. An unknown name logs a warning and keeps `config.scenario`.
+   * Off by default.
+   */
+  scenarioParam?: string;
 }
 
 export type WaitKitOutcome =
   | { kind: 'passthrough'; delayMs: number }
   | { kind: 'error'; delayMs: number; response: Response }
-  | { kind: 'timeout'; delayMs: number; timeoutMs: number };
+  | { kind: 'timeout'; delayMs: number; timeoutMs: number }
+  | { kind: 'networkError'; delayMs: number };
 
 export interface WaitKitState {
   enabled: boolean;
@@ -100,7 +120,7 @@ export interface WaitKitErrorEvent extends WaitKitMatchEvent {
  * How the simulated part of a request ended. `passthrough` means Waitkit handed the request
  * to the real fetch; what the network does after that is not reported.
  */
-export type WaitKitSettleResult = 'passthrough' | 'error' | 'timeout' | 'aborted';
+export type WaitKitSettleResult = 'passthrough' | 'error' | 'timeout' | 'networkError' | 'aborted';
 
 export interface WaitKitSettleEvent extends WaitKitMatchEvent {
   result: WaitKitSettleResult;

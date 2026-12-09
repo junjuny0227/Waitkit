@@ -17,6 +17,7 @@ const config = {
     hang: [{ url: '/api/*', timeout: { ms: 50 } }],
     'delay then hang': [{ url: '/api/*', delay: 500, timeout: { ms: 500 } }],
     '<em>literal</em>': [],
+    offline: [{ url: '/api/*', networkError: {} }],
   },
 } satisfies WaitKitConfig;
 
@@ -109,6 +110,7 @@ describe('mountWaitKitDevTools', () => {
       'hang',
       'delay then hang',
       '<em>literal</em>',
+      'offline',
     ]);
     const broken = button('.chip:nth-child(3)');
     broken.click();
@@ -158,6 +160,14 @@ describe('mountWaitKitDevTools', () => {
     );
     button('.text-button').click();
     expect(rows()).toHaveLength(0);
+  });
+
+  it('shows network errors with the error tone', async () => {
+    mount();
+    controller.setScenario('offline');
+    await fetch('/api/users').catch(() => undefined);
+    expect(texts()).toEqual(['GET/api/usersnetwork error']);
+    expect(rows()[0]?.querySelector('.badge')?.getAttribute('data-tone')).toBe('error');
   });
 
   it('marks requests aborted while waiting', async () => {

@@ -1,4 +1,9 @@
-import { defineConfig, setupWaitKit, WaitKitTimeoutError } from '@waitkit/core';
+import {
+  defineConfig,
+  setupWaitKit,
+  WaitKitNetworkError,
+  WaitKitTimeoutError,
+} from '@waitkit/core';
 import { mountWaitKitDevTools } from '@waitkit/devtools';
 
 import { configSnippet, frameworkSnippets, installCommands, packages } from './content';
@@ -17,9 +22,12 @@ const waitkit = setupWaitKit(
       ],
       flaky: [{ url: dataUrl, delay: 400, error: { rate: 0.5, status: 503 } }],
       timeout: [{ url: dataUrl, timeout: { ms: 3000 } }],
+      offline: [{ url: dataUrl, delay: 300, networkError: {} }],
     },
     scenario: 'slow-network',
   }),
+  // `?waitkit=offline` opens the page with that scenario, so every state has a shareable link.
+  { scenarioParam: 'waitkit' },
 );
 
 mountWaitKitDevTools(waitkit, {
@@ -161,11 +169,13 @@ async function loadTeam(): Promise<void> {
     showMembers(members, performance.now() - started);
   } catch (error) {
     if (controller.signal.aborted) return;
-    const timedOut = error instanceof WaitKitTimeoutError;
-    showProblem(
-      timedOut ? 'Request timed out' : 'Request failed',
-      timedOut ? 'No response after 3 seconds.' : String(error),
-    );
+    if (error instanceof WaitKitTimeoutError) {
+      showProblem('Request timed out', 'No response after 3 seconds.');
+    } else if (error instanceof WaitKitNetworkError) {
+      showProblem('You are offline', `fetch rejected with ${String(error)}. Check the connection.`);
+    } else {
+      showProblem('Request failed', String(error));
+    }
   } finally {
     stop();
   }

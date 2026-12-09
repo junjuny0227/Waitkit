@@ -32,18 +32,21 @@ export const handlers = [
 ];
 ```
 
-`withWaitKit(effects, resolver, options?)` takes the same `delay`, `timeout`, and `error` effects
+`withWaitKit(effects, resolver, options?)` takes the same `delay`, `timeout`, `networkError`, and
+`error` effects
 as a `@waitkit/core` rule; URL and method matching stay with MSW. The resolver's arguments keep
 their MSW types, including `params`.
 
 Behavior is shared with `@waitkit/core`:
 
-- Effects run in order: `delay`, then `timeout`, then `error`, otherwise your resolver.
+- Effects run in order: `delay`, then `timeout`, then `networkError`, then `error`, otherwise
+  your resolver.
 - `rate` defaults to 1; `timeout.ms` defaults to 30 000; `error.status` defaults to 500.
 - Aborting the request cancels a pending delay or timeout.
 - Invalid effects throw a `WaitKitConfigError` when the handler is created.
 
-A timeout rejects with `WaitKitTimeoutError`. MSW turns an exception thrown by a resolver into a
+A network error returns `Response.error()`, so the client's `fetch` rejects with a `TypeError`
+and your resolver is not called. A timeout rejects with `WaitKitTimeoutError`. MSW turns an exception thrown by a resolver into a
 500 response, so with MSW the client sees a late 500 rather than a network error.
 
 Pass `{ random }` as the third argument to make rates and delay ranges deterministic in tests.

@@ -1,5 +1,5 @@
 export { defineConfig, isWaitKitConfig, validateConfig, validateEffects } from './config';
-export { WaitKitConfigError, WaitKitTimeoutError } from './errors';
+export { WaitKitConfigError, WaitKitNetworkError, WaitKitTimeoutError } from './errors';
 export { matchesUrl } from './matcher';
 export type { ApplyOutcomeOptions, ResolveOutcomeOptions } from './outcome';
 export {
@@ -25,6 +25,7 @@ export type {
   WaitKitEventMap,
   WaitKitEventType,
   WaitKitMatchEvent,
+  WaitKitNetworkErrorEffect,
   WaitKitOptions,
   WaitKitOutcome,
   WaitKitRequestEvent,

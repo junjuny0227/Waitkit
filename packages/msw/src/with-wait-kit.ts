@@ -4,6 +4,7 @@ import {
   validateEffects,
   WaitKitConfigError,
   type WaitKitEffects,
+  WaitKitNetworkError,
 } from '@waitkit/core';
 import type { DefaultBodyType, HttpResponseResolver, PathParams } from 'msw';
 
@@ -14,8 +15,10 @@ export interface WithWaitKitOptions {
 
 /**
  * Wraps an MSW HTTP resolver with Waitkit effects. The wrapped resolver waits for
- * `delay`, then rejects for `timeout`, returns the simulated `error` response, or calls
- * the original resolver. Aborting the request cancels any pending wait.
+ * `delay`, then rejects for `timeout`, returns a network error (`Response.error()`, so the
+ * request's `fetch` rejects with a `TypeError`) for `networkError`, returns the simulated
+ * `error` response, or calls the original resolver. Aborting the request cancels any pending
+ * wait.
  *
  * URL and method matching stay with MSW (`http.get(path, ...)`), so only effects are
  * accepted here. Supports MSW 2 and 3.
@@ -40,6 +43,10 @@ export function withWaitKit<
       request: { method: request.method, url: request.url },
       signal: request.signal,
       passthrough: () => resolver(info),
+    }).catch((error: unknown) => {
+      // MSW turns a thrown error into a 500 response; a network error is `Response.error()`.
+      if (error instanceof WaitKitNetworkError) return Response.error();
+      throw error;
     });
 
     // A simulated error is a plain `Response` whose body deliberately does not match

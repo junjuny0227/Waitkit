@@ -132,6 +132,7 @@ describe('waitkit list', () => {
            broken: [
              { url: () => true, method: ['POST', 'PUT'], error: { rate: 0.25, status: 503 } },
              { url: '/api/*', timeout: {} },
+             { url: '/upload', networkError: { rate: 0.1 } },
            ],
          },
          scenario: 'broken',
@@ -149,6 +150,7 @@ describe('waitkit list', () => {
       'Scenario "broken" (active at startup)',
       '  POST,PUT (function) → error 503 (25%)',
       '  * /api/* → timeout 30000ms',
+      '  * /upload → network error (10%)',
     ]);
   });
 });

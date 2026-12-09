@@ -10,6 +10,19 @@ export class WaitKitTimeoutError extends Error {
   }
 }
 
+/**
+ * Simulated network failure. It is a `TypeError` named `TypeError` with the message
+ * `Failed to fetch`, like the error a browser's `fetch` rejects with, so code that detects
+ * network errors by type, name, or message treats it the same. Use `instanceof
+ * WaitKitNetworkError` to tell a simulated failure from a real one.
+ */
+export class WaitKitNetworkError extends TypeError {
+  constructor() {
+    super('Failed to fetch');
+    this.name = 'TypeError';
+  }
+}
+
 export class WaitKitConfigError extends Error {
   override readonly name = 'WaitKitConfigError';
   readonly issues: readonly WaitKitValidationIssue[];
