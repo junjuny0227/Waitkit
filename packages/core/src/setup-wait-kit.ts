@@ -62,7 +62,7 @@ export function setupWaitKit(
   const originalFetch = globalThis.fetch;
   let state: WaitKitState = Object.freeze({
     enabled: options.enabled ?? true,
-    scenario: config.scenario,
+    scenario: initialScenario(config.scenario, scenarios, options.scenarioParam),
     disposed: false,
   });
 
@@ -225,4 +225,33 @@ export function setupWaitKit(
 
   host[ACTIVE_CONTROLLER] = controller;
   return controller;
+}
+
+/** Applies `options.scenarioParam` from the page URL on top of `config.scenario`. */
+function initialScenario(
+  configured: string | undefined,
+  scenarios: readonly string[],
+  param: string | undefined,
+): string | undefined {
+  if (param === undefined || param === '') return configured;
+
+  const search = readLocationSearch();
+  if (search === undefined) return configured;
+
+  const requested = new URLSearchParams(search).get(param);
+  if (requested === null) return configured;
+  if (requested === '') return undefined;
+  if (scenarios.includes(requested)) return requested;
+
+  console.warn(
+    `[waitkit] ?${param}=${requested} does not name a scenario. Known scenarios: ${scenarios.join(', ') || '(none)'}.`,
+  );
+  return configured;
+}
+
+function readLocationSearch(): string | undefined {
+  const location: unknown = Reflect.get(globalThis, 'location');
+  if (typeof location !== 'object' || location === null) return undefined;
+  const search: unknown = Reflect.get(location, 'search');
+  return typeof search === 'string' ? search : undefined;
 }

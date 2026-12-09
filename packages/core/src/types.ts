@@ -74,6 +74,14 @@ export interface WaitKitOptions {
   random?: () => number;
   /** Logs every simulated request with `console.info`. */
   debug?: boolean;
+  /**
+   * Query parameter that picks the scenario at startup. With `'waitkit'`, opening
+   * `/?waitkit=slow-network` starts the `slow-network` scenario, and `/?waitkit=` starts with
+   * no scenario. Read once from `location.search` when `setupWaitKit` runs; ignored where
+   * there is no `location`. An unknown name logs a warning and keeps `config.scenario`.
+   * Off by default.
+   */
+  scenarioParam?: string;
 }
 
 export type WaitKitOutcome =

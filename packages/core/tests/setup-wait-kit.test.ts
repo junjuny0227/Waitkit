@@ -176,6 +176,49 @@ describe('scenarios', () => {
     expect(c.scenarios).toEqual(['broken', 'offline']);
   });
 
+  it('picks the startup scenario from scenarioParam in the page URL', () => {
+    vi.stubGlobal('location', { search: '?tab=1&waitkit=broken' });
+    try {
+      expect(setup(config, { scenarioParam: 'waitkit' }).getState().scenario).toBe('broken');
+      expect(
+        setup({ ...config, scenario: 'offline' }, { scenarioParam: 'waitkit' }).getState().scenario,
+      ).toBe('broken');
+      expect(setup(config).getState().scenario).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('starts with no scenario for an empty scenarioParam value', () => {
+    vi.stubGlobal('location', { search: '?waitkit=' });
+    try {
+      const c = setup({ ...config, scenario: 'offline' }, { scenarioParam: 'waitkit' });
+      expect(c.getState().scenario).toBeUndefined();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('warns and keeps config.scenario for an unknown scenarioParam value', () => {
+    vi.stubGlobal('location', { search: '?waitkit=slow' });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const c = setup({ ...config, scenario: 'offline' }, { scenarioParam: 'waitkit' });
+      expect(c.getState().scenario).toBe('offline');
+      expect(warn).toHaveBeenCalledWith(
+        '[waitkit] ?waitkit=slow does not name a scenario. Known scenarios: broken, offline.',
+      );
+    } finally {
+      warn.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('ignores scenarioParam where there is no location', () => {
+    const c = setup({ ...config, scenario: 'offline' }, { scenarioParam: 'waitkit' });
+    expect(c.getState().scenario).toBe('offline');
+  });
+
   it('throws for an unknown scenario and names the known ones', () => {
     const c = setup(config);
     expect(() => c.setScenario('slow')).toThrow(
