@@ -51,6 +51,7 @@
   },
   "devDependencies": {
     "@arethetypeswrong/core": "^0.18.5",
+    "jsdom": "^31.0.1",
     "publint": "^0.3.25",
     "tsdown": "catalog:",
     "typescript": "catalog:",
